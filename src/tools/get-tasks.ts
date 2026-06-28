@@ -4,7 +4,7 @@ import { runJxaWithData } from "../lib/jxa.js";
 import { wrapHandler } from "../lib/wrap-handler.js";
 import type { OmniFocusTask } from "../types.js";
 
-function formatTaskSummary(tasks: OmniFocusTask[]): string {
+function formatTaskSummary(tasks: OmniFocusTask[], fullNotes = false): string {
   return tasks
     .map((t) => {
       const parts = [`- ${t.name}`];
@@ -15,7 +15,9 @@ function formatTaskSummary(tasks: OmniFocusTask[]): string {
       if (t.deferDate) parts.push(`  Defer: ${t.deferDate}`);
       if (t.note) {
         const preview =
-          t.note.length > 100 ? t.note.slice(0, 100) + "…" : t.note;
+          !fullNotes && t.note.length > 100
+            ? t.note.slice(0, 100) + "…"
+            : t.note;
         parts.push(`  Note: ${preview}`);
       }
       if (t.tags.length) parts.push(`  Tags: ${t.tags.join(", ")}`);
@@ -34,6 +36,12 @@ export const schema = {
     .optional()
     .describe("Filter by tag name (case-insensitive partial match)"),
   flagged_only: z.boolean().optional().describe("Only return flagged tasks"),
+  full_notes: z
+    .boolean()
+    .optional()
+    .describe(
+      "Return complete task notes instead of truncating to a 100-character preview",
+    ),
 };
 
 type HandlerArgs = { [K in keyof typeof schema]: z.infer<(typeof schema)[K]> };
@@ -89,6 +97,7 @@ export const handler = wrapHandler(
     project,
     tag,
     flagged_only,
+    full_notes,
   }: HandlerArgs): Promise<CallToolResult> => {
     const data = {
       project: project ?? null,
@@ -98,7 +107,7 @@ export const handler = wrapHandler(
     const raw = await runJxaWithData(JXA_SCRIPT, data);
     const tasks = JSON.parse(raw) as OmniFocusTask[];
 
-    const summary = formatTaskSummary(tasks);
+    const summary = formatTaskSummary(tasks, full_notes ?? false);
 
     return {
       content: [{ type: "text", text: summary || "No matching tasks found." }],

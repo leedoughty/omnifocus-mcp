@@ -53,11 +53,14 @@ On first use, macOS will prompt you to grant the terminal permission to control 
 
 Returns incomplete tasks from OmniFocus.
 
-| Parameter      | Type               | Description                                           |
-| -------------- | ------------------ | ----------------------------------------------------- |
-| `project`      | string (optional)  | Filter by project name (case-insensitive exact match) |
-| `tag`          | string (optional)  | Filter by tag name (case-insensitive partial match)   |
-| `flagged_only` | boolean (optional) | Only return flagged tasks                             |
+| Parameter      | Type               | Description                                                                 |
+| -------------- | ------------------ | --------------------------------------------------------------------------- |
+| `project`      | string (optional)  | Filter by project name (case-insensitive exact match)                       |
+| `tag`          | string (optional)  | Filter by tag name (case-insensitive partial match)                         |
+| `flagged_only` | boolean (optional) | Only return flagged tasks                                                   |
+| `full_notes`   | boolean (optional) | Return complete task notes instead of truncating to a 100-character preview |
+
+Note fields are truncated to a 100-character preview by default to keep output compact; pass `full_notes: true` to return the complete note for every task.
 
 **Example output:**
 
