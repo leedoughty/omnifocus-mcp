@@ -54,8 +54,8 @@ const JXA_SCRIPT = `
 
     const ids = allTasks.id();
     const names = allTasks.name();
-    const completedArr = allTasks.completed();
-    const droppedArr = allTasks.dropped();
+    const completedArr = allTasks.effectivelyCompleted();
+    const droppedArr = allTasks.effectivelyDropped();
     const flaggedArr = allTasks.flagged();
     const dueDates = allTasks.dueDate();
     const deferDates = allTasks.deferDate();

@@ -24,7 +24,7 @@ const server = new McpServer({
 
 server.tool(
   "omnifocus_get_tasks",
-  "Get incomplete tasks from OmniFocus. Returns task ID, name, project, flagged status, due date, defer date, note, and tags.",
+  "Get incomplete tasks from OmniFocus. Excludes tasks inside completed or dropped projects or parent tasks, matching what OmniFocus shows. Returns task ID, name, project, flagged status, due date, defer date, note, and tags.",
   getTasks.schema,
   getTasks.handler,
 );

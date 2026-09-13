@@ -51,7 +51,7 @@ On first use, macOS will prompt you to grant the terminal permission to control 
 
 ### `omnifocus_get_tasks`
 
-Returns incomplete tasks from OmniFocus.
+Returns incomplete tasks from OmniFocus. Tasks inside a completed or dropped project (or under a completed or dropped parent task) are excluded, matching what OmniFocus itself shows.
 
 | Parameter      | Type               | Description                                                                 |
 | -------------- | ------------------ | --------------------------------------------------------------------------- |
