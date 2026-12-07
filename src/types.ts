@@ -44,8 +44,9 @@ export interface OmniFocusAddResult {
 }
 
 export interface OmniFocusAddError {
-  error: "project_not_found";
+  error: "project_not_found" | "project_inactive" | "project_ambiguous";
   projectName: string;
+  count?: number;
 }
 
 export interface OmniFocusUpdateResult {

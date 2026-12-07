@@ -100,11 +100,22 @@ export const handler = wrapHandler(
         const task = app.Task(props);
 
         if (__DATA__.project !== null) {
-          const projects = doc.flattenedProjects.whose({name: __DATA__.project})();
-          if (projects.length === 0) {
+          // Names aren't unique: a dropped/completed project can share a name with
+          // an active one and sort first. Only ever add to an active project.
+          const matches = doc.flattenedProjects.whose({name: __DATA__.project})();
+          if (matches.length === 0) {
             return JSON.stringify({error: 'project_not_found', projectName: __DATA__.project});
           }
-          projects[0].tasks.push(task);
+          const active = matches.filter(function(p) {
+            try { return p.status() === 'active status'; } catch(e) { return false; }
+          });
+          if (active.length === 0) {
+            return JSON.stringify({error: 'project_inactive', projectName: __DATA__.project});
+          }
+          if (active.length > 1) {
+            return JSON.stringify({error: 'project_ambiguous', projectName: __DATA__.project, count: active.length});
+          }
+          active[0].tasks.push(task);
         } else {
           doc.inboxTasks.push(task);
         }
@@ -151,14 +162,14 @@ export const handler = wrapHandler(
     const result = JSON.parse(raw) as OmniFocusAddResult | OmniFocusAddError;
 
     if ("error" in result) {
+      const messages: Record<OmniFocusAddError["error"], string> = {
+        project_not_found: `Project "${result.projectName}" not found in OmniFocus.`,
+        project_inactive: `Project "${result.projectName}" exists but is not active (dropped, completed or on hold). Task not created.`,
+        project_ambiguous: `Found ${result.count ?? "multiple"} active projects named "${result.projectName}". Task not created — rename one so the name is unique.`,
+      };
       return {
         isError: true,
-        content: [
-          {
-            type: "text",
-            text: `Project "${result.projectName}" not found in OmniFocus.`,
-          },
-        ],
+        content: [{ type: "text", text: messages[result.error] }],
       };
     }
 
