@@ -2,6 +2,12 @@ import { z } from "zod";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { runJxaWithData } from "../lib/jxa.js";
 import { wrapHandler } from "../lib/wrap-handler.js";
+import {
+  formatLocalDate,
+  getDefaultTimes,
+  isDateOnly,
+  parseDateInput,
+} from "../lib/dates.js";
 import type { OmniFocusUpdateResult, OmniFocusUpdateError } from "../types.js";
 
 export const schema = {
@@ -11,13 +17,15 @@ export const schema = {
     .string()
     .nullable()
     .optional()
-    .describe("New due date in ISO 8601 format, or null to clear the due date"),
+    .describe(
+      "New due date in ISO 8601 format, or null to clear the due date. Times without an offset are local; a date alone uses the OmniFocus default due time.",
+    ),
   defer_date: z
     .string()
     .nullable()
     .optional()
     .describe(
-      "New defer (start) date in ISO 8601 format, or null to clear the defer date",
+      "New defer (start) date in ISO 8601 format, or null to clear the defer date. Times without an offset are local; a date alone uses the OmniFocus default defer time.",
     ),
   flagged: z.boolean().optional().describe("Set flagged status"),
   note: z
@@ -65,9 +73,17 @@ export const handler = wrapHandler(
       };
     }
 
-    if (due_date !== undefined && due_date !== null) {
-      const parsed = new Date(due_date);
-      if (isNaN(parsed.getTime())) {
+    const defaults =
+      (typeof due_date === "string" && isDateOnly(due_date)) ||
+      (typeof defer_date === "string" && isDateOnly(defer_date))
+        ? await getDefaultTimes()
+        : null;
+
+    // undefined = leave unchanged, null = clear, Date = set
+    let dueDate: Date | null | undefined = due_date === null ? null : undefined;
+    if (typeof due_date === "string") {
+      dueDate = parseDateInput(due_date, defaults?.due);
+      if (!dueDate) {
         return {
           isError: true,
           content: [
@@ -80,9 +96,11 @@ export const handler = wrapHandler(
       }
     }
 
-    if (defer_date !== undefined && defer_date !== null) {
-      const parsed = new Date(defer_date);
-      if (isNaN(parsed.getTime())) {
+    let deferDate: Date | null | undefined =
+      defer_date === null ? null : undefined;
+    if (typeof defer_date === "string") {
+      deferDate = parseDateInput(defer_date, defaults?.defer);
+      if (!deferDate) {
         return {
           isError: true,
           content: [
@@ -98,18 +116,8 @@ export const handler = wrapHandler(
     const data = {
       taskId: task_id,
       name: name ?? null,
-      dueDate:
-        due_date === undefined
-          ? undefined
-          : due_date === null
-            ? null
-            : new Date(due_date).toISOString(),
-      deferDate:
-        defer_date === undefined
-          ? undefined
-          : defer_date === null
-            ? null
-            : new Date(defer_date).toISOString(),
+      dueDate: dueDate ? dueDate.toISOString() : dueDate,
+      deferDate: deferDate ? deferDate.toISOString() : deferDate,
       flagged: flagged ?? null,
       note: note === undefined ? undefined : note,
       tags: tags ?? null,
@@ -218,8 +226,9 @@ export const handler = wrapHandler(
     parts.push(`ID: ${result.id}`);
     if (result.project) parts.push(`Project: ${result.project}`);
     if (result.flagged) parts.push("Flagged: yes");
-    if (result.dueDate) parts.push(`Due: ${result.dueDate}`);
-    if (result.deferDate) parts.push(`Defer: ${result.deferDate}`);
+    if (result.dueDate) parts.push(`Due: ${formatLocalDate(result.dueDate)}`);
+    if (result.deferDate)
+      parts.push(`Defer: ${formatLocalDate(result.deferDate)}`);
     if (result.note) parts.push(`Note: ${result.note}`);
     if (result.tags.length) parts.push(`Tags: ${result.tags.join(", ")}`);
 

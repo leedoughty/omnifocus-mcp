@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { runJxaWithData } from "../lib/jxa.js";
 import { wrapHandler } from "../lib/wrap-handler.js";
+import { formatLocalDate } from "../lib/dates.js";
 import type { OmniFocusTask } from "../types.js";
 
 function formatTaskSummary(tasks: OmniFocusTask[], fullNotes = false): string {
@@ -11,8 +12,8 @@ function formatTaskSummary(tasks: OmniFocusTask[], fullNotes = false): string {
       parts.push(`  ID: ${t.id}`);
       if (t.project) parts.push(`  Project: ${t.project}`);
       if (t.flagged) parts.push(`  Flagged: yes`);
-      if (t.dueDate) parts.push(`  Due: ${t.dueDate}`);
-      if (t.deferDate) parts.push(`  Defer: ${t.deferDate}`);
+      if (t.dueDate) parts.push(`  Due: ${formatLocalDate(t.dueDate)}`);
+      if (t.deferDate) parts.push(`  Defer: ${formatLocalDate(t.deferDate)}`);
       if (t.note) {
         const preview =
           !fullNotes && t.note.length > 100

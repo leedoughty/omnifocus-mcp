@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { runJxaWithData } from "../lib/jxa.js";
 import { wrapHandler } from "../lib/wrap-handler.js";
+import { formatLocalDate, parseDateInput } from "../lib/dates.js";
 import type { OmniFocusCompletedTask } from "../types.js";
 
 function formatCompletedTaskSummary(tasks: OmniFocusCompletedTask[]): string {
@@ -12,9 +13,9 @@ function formatCompletedTaskSummary(tasks: OmniFocusCompletedTask[]): string {
 
       if (t.project) parts.push(`  Project: ${t.project}`);
       if (t.flagged) parts.push(`  Flagged: yes`);
-      if (t.dueDate) parts.push(`  Due: ${t.dueDate}`);
-      if (t.deferDate) parts.push(`  Defer: ${t.deferDate}`);
-      parts.push(`  Completed: ${t.completionDate}`);
+      if (t.dueDate) parts.push(`  Due: ${formatLocalDate(t.dueDate)}`);
+      if (t.deferDate) parts.push(`  Defer: ${formatLocalDate(t.deferDate)}`);
+      parts.push(`  Completed: ${formatLocalDate(t.completionDate)}`);
       if (t.note) {
         const preview =
           t.note.length > 100 ? t.note.slice(0, 100) + "…" : t.note;
@@ -31,7 +32,7 @@ export const schema = {
   since: z
     .string()
     .describe(
-      "Return tasks completed on or after this date. ISO 8601 format (e.g. '2026-02-13').",
+      "Return tasks completed on or after this date. ISO 8601 format (e.g. '2026-02-13'); a date alone means local midnight.",
     ),
   project: z
     .string()
@@ -92,8 +93,9 @@ const JXA_SCRIPT = `
 
 export const handler = wrapHandler(
   async ({ since, project, tag }: HandlerArgs): Promise<CallToolResult> => {
-    const parsedSince = new Date(since);
-    if (isNaN(parsedSince.getTime())) {
+    // A bare date means local midnight on that day, not UTC midnight.
+    const parsedSince = parseDateInput(since);
+    if (!parsedSince) {
       return {
         isError: true,
         content: [
