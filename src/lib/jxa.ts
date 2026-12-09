@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 
 const OSASCRIPT_TIMEOUT_MS = 30_000;
+const OSASCRIPT_MAX_BUFFER_BYTES = 64 * 1024 * 1024;
 
 /**
  * Execute a JXA (JavaScript for Automation) script via osascript.
@@ -10,7 +11,7 @@ export function runJxa(script: string): Promise<string> {
     execFile(
       "osascript",
       ["-l", "JavaScript", "-e", script],
-      { timeout: OSASCRIPT_TIMEOUT_MS },
+      { timeout: OSASCRIPT_TIMEOUT_MS, maxBuffer: OSASCRIPT_MAX_BUFFER_BYTES },
       (error: Error | null, stdout: string, stderr: string) => {
         if (error) {
           reject(

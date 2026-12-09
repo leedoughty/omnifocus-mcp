@@ -5,7 +5,9 @@ import { wrapHandler } from "../lib/wrap-handler.js";
 import { formatLocalDate } from "../lib/dates.js";
 import type { OmniFocusTask } from "../types.js";
 
-function formatTaskSummary(tasks: OmniFocusTask[], fullNotes = false): string {
+const NOTE_PREVIEW_LENGTH = 100;
+
+function formatTaskSummary(tasks: OmniFocusTask[]): string {
   return tasks
     .map((t) => {
       const parts = [`- ${t.name}`];
@@ -14,13 +16,7 @@ function formatTaskSummary(tasks: OmniFocusTask[], fullNotes = false): string {
       if (t.flagged) parts.push(`  Flagged: yes`);
       if (t.dueDate) parts.push(`  Due: ${formatLocalDate(t.dueDate)}`);
       if (t.deferDate) parts.push(`  Defer: ${formatLocalDate(t.deferDate)}`);
-      if (t.note) {
-        const preview =
-          !fullNotes && t.note.length > 100
-            ? t.note.slice(0, 100) + "…"
-            : t.note;
-        parts.push(`  Note: ${preview}`);
-      }
+      if (t.note) parts.push(`  Note: ${t.note}`);
       if (t.tags.length) parts.push(`  Tags: ${t.tags.join(", ")}`);
       return parts.join("\n");
     })
@@ -68,6 +64,14 @@ const JXA_SCRIPT = `
     const tagFilter = __DATA__.tag ? __DATA__.tag.toLowerCase() : null;
     const flaggedOnly = __DATA__.flagged_only;
 
+    const noteLimit = __DATA__.noteLimit;
+    function truncateNote(note) {
+      if (!note) return '';
+      return noteLimit !== null && note.length > noteLimit
+        ? note.slice(0, noteLimit) + '…'
+        : note;
+    }
+
     const results = [];
     for (let i = 0; i < ids.length; i++) {
       if (completedArr[i] || droppedArr[i]) continue;
@@ -85,7 +89,7 @@ const JXA_SCRIPT = `
         flagged: flaggedArr[i],
         dueDate: dueDates[i] ? dueDates[i].toISOString() : null,
         deferDate: deferDates[i] ? deferDates[i].toISOString() : null,
-        note: notes[i] || '',
+        note: truncateNote(notes[i]),
         tags: tagArrays[i] || []
       });
     }
@@ -104,11 +108,12 @@ export const handler = wrapHandler(
       project: project ?? null,
       tag: tag ?? null,
       flagged_only: flagged_only ?? false,
+      noteLimit: full_notes ? null : NOTE_PREVIEW_LENGTH,
     };
     const raw = await runJxaWithData(JXA_SCRIPT, data);
     const tasks = JSON.parse(raw) as OmniFocusTask[];
 
-    const summary = formatTaskSummary(tasks, full_notes ?? false);
+    const summary = formatTaskSummary(tasks);
 
     return {
       content: [{ type: "text", text: summary || "No matching tasks found." }],

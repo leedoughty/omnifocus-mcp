@@ -5,6 +5,10 @@ import { wrapHandler } from "../lib/wrap-handler.js";
 import { formatLocalDate, parseDateInput } from "../lib/dates.js";
 import type { OmniFocusCompletedTask } from "../types.js";
 
+// Notes are cut inside the JXA script so the full text of every note never
+// crosses the osascript pipe when only a preview is shown.
+const NOTE_PREVIEW_LENGTH = 100;
+
 function formatCompletedTaskSummary(tasks: OmniFocusCompletedTask[]): string {
   return tasks
     .map((t) => {
@@ -16,11 +20,7 @@ function formatCompletedTaskSummary(tasks: OmniFocusCompletedTask[]): string {
       if (t.dueDate) parts.push(`  Due: ${formatLocalDate(t.dueDate)}`);
       if (t.deferDate) parts.push(`  Defer: ${formatLocalDate(t.deferDate)}`);
       parts.push(`  Completed: ${formatLocalDate(t.completionDate)}`);
-      if (t.note) {
-        const preview =
-          t.note.length > 100 ? t.note.slice(0, 100) + "…" : t.note;
-        parts.push(`  Note: ${preview}`);
-      }
+      if (t.note) parts.push(`  Note: ${t.note}`);
 
       if (t.tags.length) parts.push(`  Tags: ${t.tags.join(", ")}`);
       return parts.join("\n");
@@ -66,6 +66,14 @@ const JXA_SCRIPT = `
     const projFilter = __DATA__.project ? __DATA__.project.toLowerCase() : null;
     const tagFilter = __DATA__.tag ? __DATA__.tag.toLowerCase() : null;
 
+    const noteLimit = __DATA__.noteLimit;
+    function truncateNote(note) {
+      if (!note) return '';
+      return noteLimit !== null && note.length > noteLimit
+        ? note.slice(0, noteLimit) + '…'
+        : note;
+    }
+
     const results = [];
     for (let i = 0; i < ids.length; i++) {
       if (!completionDates[i] || completionDates[i] < sinceDate) continue;
@@ -82,7 +90,7 @@ const JXA_SCRIPT = `
         flagged: flaggedArr[i],
         dueDate: dueDates[i] ? dueDates[i].toISOString() : null,
         deferDate: deferDates[i] ? deferDates[i].toISOString() : null,
-        note: notes[i] || '',
+        note: truncateNote(notes[i]),
         completionDate: completionDates[i].toISOString(),
         tags: tagArrays[i] || []
       });
@@ -111,6 +119,7 @@ export const handler = wrapHandler(
       since: parsedSince.toISOString(),
       project: project ?? null,
       tag: tag ?? null,
+      noteLimit: NOTE_PREVIEW_LENGTH,
     };
     const raw = await runJxaWithData(JXA_SCRIPT, data);
     const tasks = JSON.parse(raw) as OmniFocusCompletedTask[];
