@@ -2,7 +2,10 @@ import { z } from "zod";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { runJxaWithData } from "../lib/jxa.js";
 import { wrapHandler } from "../lib/wrap-handler.js";
-import type { OmniFocusCompleteResult, OmniFocusCompleteError } from "../types.js";
+import type {
+  OmniFocusCompleteResult,
+  OmniFocusCompleteError,
+} from "../types.js";
 
 export const schema = {
   task_id: z
@@ -23,12 +26,13 @@ export const schema = {
 
 type HandlerArgs = { [K in keyof typeof schema]: z.infer<(typeof schema)[K]> };
 
-export const handler = wrapHandler(async ({
-  task_id,
-  task_name,
-  project,
-}: HandlerArgs): Promise<CallToolResult> => {
-  if (!task_id && (!task_name || !project)) {
+export const handler = wrapHandler(
+  async ({
+    task_id,
+    task_name,
+    project,
+  }: HandlerArgs): Promise<CallToolResult> => {
+    if (!task_id && (!task_name || !project)) {
       return {
         isError: true,
         content: [
@@ -82,23 +86,30 @@ export const handler = wrapHandler(async ({
         function run() {
           const app = Application('OmniFocus');
           const doc = app.defaultDocument();
-          const tasks = doc.flattenedTasks.whose({completed: false})();
+          // Bulk-fetch properties (one Apple Event each) and match in JS,
+          // instead of a round-trip per task.
+          const allTasks = doc.flattenedTasks;
+          const ids = allTasks.id();
+          const names = allTasks.name();
+          const completedArr = allTasks.completed();
+          const projectNames = allTasks.containingProject.name();
 
-          const matches = tasks.filter(t => {
-            if (t.name() !== __DATA__.taskName) return false;
-            let projName = null;
-            try { projName = t.containingProject().name(); } catch(e) {}
-            return projName === __DATA__.project;
-          });
+          const matchIds = [];
+          for (let i = 0; i < ids.length; i++) {
+            if (completedArr[i]) continue;
+            if (names[i] !== __DATA__.taskName) continue;
+            if ((projectNames[i] || null) !== __DATA__.project) continue;
+            matchIds.push(ids[i]);
+          }
 
-          if (matches.length === 0) {
+          if (matchIds.length === 0) {
             return JSON.stringify({error: 'no_match'});
           }
-          if (matches.length > 1) {
-            return JSON.stringify({error: 'multiple_matches', count: matches.length});
+          if (matchIds.length > 1) {
+            return JSON.stringify({error: 'multiple_matches', count: matchIds.length});
           }
 
-          const task = matches[0];
+          const task = allTasks.byId(matchIds[0]);
           app.markComplete(task);
 
           let projName = null;
@@ -118,7 +129,9 @@ export const handler = wrapHandler(async ({
     }
 
     const raw = await runJxaWithData(jxa, data);
-    const result = JSON.parse(raw) as OmniFocusCompleteResult | OmniFocusCompleteError;
+    const result = JSON.parse(raw) as
+      | OmniFocusCompleteResult
+      | OmniFocusCompleteError;
 
     if ("error" in result) {
       if (result.error === "no_match") {
@@ -147,15 +160,14 @@ export const handler = wrapHandler(async ({
       };
     }
 
-  const tags = result.tags.length
-    ? ` [${result.tags.join(", ")}]`
-    : "";
-  return {
-    content: [
-      {
-        type: "text",
-        text: `Completed: "${result.name}" in ${result.project}${tags}`,
-      },
-    ],
-  };
-});
+    const tags = result.tags.length ? ` [${result.tags.join(", ")}]` : "";
+    return {
+      content: [
+        {
+          type: "text",
+          text: `Completed: "${result.name}" in ${result.project}${tags}`,
+        },
+      ],
+    };
+  },
+);
