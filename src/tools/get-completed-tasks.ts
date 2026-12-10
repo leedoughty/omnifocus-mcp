@@ -59,6 +59,7 @@ const JXA_SCRIPT = `
     const deferDates = allTasks.deferDate();
     const notes = allTasks.note();
     const completionDates = allTasks.completionDate();
+    const projectIds = allTasks.containingProject.id();
     const projectNames = allTasks.containingProject.name();
     const tagArrays = allTasks.tags.name();
 
@@ -76,6 +77,9 @@ const JXA_SCRIPT = `
 
     const results = [];
     for (let i = 0; i < ids.length; i++) {
+      // doc.flattenedTasks includes each project's root task (same ID as the
+      // project). Skip it: it is the project, not a task in it.
+      if (projectIds[i] && projectIds[i] === ids[i]) continue;
       if (!completionDates[i] || completionDates[i] < sinceDate) continue;
       const proj = projectNames[i] || null;
       if (projFilter && (!proj || proj.toLowerCase() !== projFilter)) continue;

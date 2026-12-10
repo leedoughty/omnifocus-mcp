@@ -134,7 +134,10 @@ export const handler = wrapHandler(
           return JSON.stringify({error: 'not_found'});
         }
 
-        if (task.completed()) {
+        // A project ID resolves to the project's root task; never act on it.
+        let rootProjId = null;
+        try { rootProjId = task.containingProject().id(); } catch(e) {}
+        if (task.completed() || rootProjId === task.id()) {
           return JSON.stringify({error: 'not_found'});
         }
 

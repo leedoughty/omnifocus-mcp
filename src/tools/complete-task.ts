@@ -60,7 +60,10 @@ export const handler = wrapHandler(
             return JSON.stringify({error: 'no_match'});
           }
 
-          if (task.completed()) {
+          // A project ID resolves to the project's root task; never act on it.
+          let rootProjId = null;
+          try { rootProjId = task.containingProject().id(); } catch(e) {}
+          if (task.completed() || rootProjId === task.id()) {
             return JSON.stringify({error: 'no_match'});
           }
 
@@ -92,10 +95,14 @@ export const handler = wrapHandler(
           const ids = allTasks.id();
           const names = allTasks.name();
           const completedArr = allTasks.completed();
+          const projectIds = allTasks.containingProject.id();
           const projectNames = allTasks.containingProject.name();
 
           const matchIds = [];
           for (let i = 0; i < ids.length; i++) {
+            // Skip project root tasks (same ID as their project): a task named
+            // like its project would otherwise complete the whole project.
+            if (projectIds[i] && projectIds[i] === ids[i]) continue;
             if (completedArr[i]) continue;
             if (names[i] !== __DATA__.taskName) continue;
             if ((projectNames[i] || null) !== __DATA__.project) continue;
