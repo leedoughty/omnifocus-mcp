@@ -9,8 +9,8 @@ export const handler = wrapHandler(async (): Promise<CallToolResult> => {
     function run() {
       const app = Application('OmniFocus');
       const doc = app.defaultDocument();
-      const tags = doc.flattenedTags();
-      return JSON.stringify(tags.map(t => t.name()));
+      // Bulk fetch: one Apple Event for all names, not one per tag.
+      return JSON.stringify(doc.flattenedTags.name());
     }
   `;
 
